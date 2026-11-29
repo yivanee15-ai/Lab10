@@ -46,5 +46,13 @@ interface INF;
     input  AW_ID, AW_ADDR, AW_LEN, AW_SIZE, AW_BURST, AW_VALID, AW_READY,
     input  W_DATA, W_STRB, W_LAST, W_VALID, W_READY,
     input  B_ID, B_RESP, B_VALID, B_READY);
+  modport CHECKER (
+    input  rst_n, in_valid_action, in_valid_date, in_valid_team, in_valid_option, D,
+    input  out_valid, complete, warn_msg, out_info,
+    input  AR_ID, AR_ADDR, AR_LEN, AR_SIZE, AR_BURST, AR_VALID, AR_READY,
+    input  R_ID, R_DATA, R_RESP, R_LAST, R_VALID, R_READY,
+    input  AW_ID, AW_ADDR, AW_LEN, AW_SIZE, AW_BURST, AW_VALID, AW_READY,
+    input  W_DATA, W_STRB, W_LAST, W_VALID, W_READY,
+    input  B_ID, B_RESP, B_VALID, B_READY);
 endinterface
 `endif

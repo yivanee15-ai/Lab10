@@ -4433,8 +4433,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
         tick();
         if (!got_out && ncyc - n_last > LAT_MAX) wrong("timeout waiting for out_valid");
       end
-      idle(OUT_IDLE);
-      if (cmd_i == NCMD - 1) idle(40);
+      if (cmd_i != NCMD - 1) idle(OUT_IDLE);
     end
     check_dram();
     if (stats) $display("STATS cmds=%0d total_latency=%0d max_lat=%0d | build %0d/%0d train %0d/%0d match %0d/%0d query %0d/%0d | cycles=%0d",
