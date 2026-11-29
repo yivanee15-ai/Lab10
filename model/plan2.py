@@ -155,7 +155,8 @@ class Cov:
 P_WD, P_WPOT = 3, 3        # drift penalty, draw potential
 
 class Planner:
-    def __init__(s, st, seed, wd=3, wpot=3):
+    def __init__(s, st, seed, wd=3, wpot=3, gw=(1,), wdr=6):
+        s.gw = gw; s.wdr = wdr
         s.st = st; s.cov = Cov(); s.rng = Rng(seed); s.log = []; s.opt_left = 20; s.wd = wd; s.wpot = wpot
 
     def rnd(s, n): return s.rng.next() % n
@@ -177,7 +178,8 @@ class Planner:
                 rem = 20 - s.cov.mres[Cov.mres_idx(h, a, 2)]
                 if rem <= 0: continue
                 gh = max(0, ((sA[h] // 3) >> 12) - ((sD[a] // 3) >> 14)); ga = max(0, ((sA[a] // 3) >> 12) - ((sD[h] // 3) >> 14))
-                if gh == ga: tot += rem
+                df = abs(gh - ga)
+                if df < len(s.gw): tot += rem * s.gw[df]
         return tot
 
     # ---- build
@@ -250,7 +252,7 @@ class Planner:
             h, a, res = key
             rem = 20 - c.mres[Cov.mres_idx(h, a, res)]
             sc = 0
-            if rem > 0: sc += 80 + 6 * rem
+            if rem > 0: sc += 80 + (s.wdr if res == 2 else 6) * rem
             if s.wpot:
                 nv, _ = st.match_new(h, a, res)
                 nA = list(sA); nD = list(sD)
@@ -292,18 +294,25 @@ class Planner:
 
     # ---- execute (commit + coverage)
     def step(s, act):
+        if act == BUILD: k = s.pick_build()
+        elif act == TRAIN: k = s.pick_train()
+        elif act == MATCH: k = s.pick_match()
+        else: k = s.pick_query()
+        return s.exec_cmd(act, k)
+
+    def exec_cmd(s, act, k):
         c = s.cov; st = s.st
         c.act[act] += 1
         if c.prev >= 0: c.trans[c.prev * 4 + act] += 1
         c.prev = act
         if act == BUILD:
-            k = s.pick_build(); t = k['t']; ids = st.build(t)
+            t = k['t']; ids = st.build(t)
             if ids is None: warn, comp = W_ROSTER, 0
             else:
                 warn, comp = W_NONE, 1; st.ctx[t] = ids
                 for p in ids: c.plr[t * 16 + p] += 1
         elif act == TRAIN:
-            k = s.pick_train(); slot, ty, mo = k['slot'], k['ty'], k['mo']
+            slot, ty, mo = k['slot'], k['ty'], k['mo']
             if ty is not None: c.typ[ty] += 1
             if mo < 3: c.mode[mo] += 1
             if slot < 7 and mo < 3: c.cross[(slot * 4 + ty) * 3 + mo] += 1
@@ -312,7 +321,7 @@ class Planner:
                 st.A[pid], st.D[pid], st.S[pid] = nA, nD, nS
                 for i, v in enumerate((nA, nD, nS)): c.attr[i][v >> 11] += 1
         elif act == MATCH:
-            k = s.pick_match(); h, a = k['h'], k['a']
+            h, a = k['h'], k['a']
             sts = st.pair_stats(h, a); seed = (doy(k['m'], k['d']) & 0xFF) ^ h ^ (a << 2); seed = seed or 1
             res = st.outcome(sts, seed)
             nv, sat = st.match_new(h, a, res)
@@ -325,7 +334,6 @@ class Planner:
             warn, comp = (W_SAT if sat else W_NONE), 1
             c.mres[Cov.mres_idx(h, a, res)] += 1
         else:
-            k = s.pick_query()
             h, a, m, d = k['h'], k['a'], k['m'], k['d']
             if h == a: warn, comp = W_TEAM, 0
             else:
@@ -338,6 +346,93 @@ class Planner:
         c.warn[warn] += 1
         s.log.append((act, tuple(sorted(k.items())), warn, comp))
         return warn, comp
+
+    # ------------------------------------------------------------ top-up phase
+    def deficit_cats(s):
+        d = s.cov.deficits(); return {k for k in d if k not in ('act', 'trans')}
+
+    def total_pot_free(s, sA, sD, gw=(4, 2, 1)):
+        tot = 0
+        for h in range(4):
+            for a in range(4):
+                if h == a: continue
+                rem = 20 - s.cov.mres[Cov.mres_idx(h, a, 2)]
+                if rem <= 0: continue
+                gh = max(0, ((sA[h] // 3) >> 12) - ((sD[a] // 3) >> 14)); ga = max(0, ((sA[a] // 3) >> 12) - ((sD[h] // 3) >> 14))
+                df = abs(gh - ga)
+                if df < len(gw): tot += rem * gw[df]
+        return tot
+
+    def topup_step(s):
+        """one extra command chosen from the remaining deficits; returns True if a command was issued"""
+        c = s.cov; st = s.st
+        cats = s.deficit_cats()
+        if not cats: return False
+        mres_def = 'mres' in cats
+        # 1) a needed match that is feasible right now
+        if mres_def:
+            sts = {}; feasible = False
+            for h in range(4):
+                for a in range(4):
+                    if h == a: continue
+                    ps = st.pair_stats(h, a)
+                    for di in range(365):
+                        s0 = ((di + 1) & 0xFF) ^ h ^ (a << 2)
+                        r = st.outcome(ps, 1 if s0 == 0 else s0)
+                        if c.mres[Cov.mres_idx(h, a, r)] < 20: feasible = True; break
+                    if feasible: break
+                if feasible: break
+            if feasible:
+                s.exec_cmd(MATCH, s.pick_match()); return True
+            # 2) shape: best single training (free params) or build by draw potential
+            sA, sD = s.aggr(); base = s.total_pot_free(sA, sD); best = None
+            for t in range(4):
+                for slot in range(7):
+                    for ty in range(4):
+                        for mo in range(3):
+                            warn, comp, pid, nA, nD, nS = st.train(t, slot, ty, mo)
+                            if not comp: continue
+                            aA = list(sA); aD = list(sD)
+                            if slot in (1, 2, 3): aA[t] += nA - st.A[pid]
+                            if slot in (0, 4, 5): aD[t] += nD - st.D[pid]
+                            sc = s.total_pot_free(aA, aD) * 16 + s.rnd(16)
+                            if best is None or sc > best[0]: best = (sc, dict(t=t, slot=slot, ty=ty, mo=mo))
+            if best and best[0] // 16 > base:
+                s.exec_cmd(TRAIN, best[1]); return True
+            s.exec_cmd(MATCH, s.pick_match()); return True      # nothing helps: keep playing, state will move
+        if cats & {'plr', 'warn'}:
+            ids_gain = None
+            for t in range(4):
+                ids = st.build(t)
+                if ids is not None and any(c.plr[t * 16 + p] < 1 for p in ids): ids_gain = t; break
+            if ids_gain is not None:
+                s.exec_cmd(BUILD, dict(t=ids_gain)); return True
+        if cats & {'cross', 'atk', 'def', 'spd', 'warn'}:
+            best = None
+            for t in range(4):
+                for slot in range(7):
+                    for ty in range(4):
+                        for mo in range(3):
+                            warn, comp, pid, nA, nD, nS = st.train(t, slot, ty, mo); sc = 0
+                            if c.cross[(slot * 4 + ty) * 3 + mo] < 20: sc += 300
+                            if comp:
+                                for i, v in enumerate((nA, nD, nS)):
+                                    if c.attr[i][v >> 11] < 3: sc += 200
+                            if warn in (W_EXP, W_SAT) and c.warn[warn] < 20: sc += 160
+                            sc += s.rnd(20)
+                            if best is None or sc > best[0]: best = (sc, dict(t=t, slot=slot, ty=ty, mo=mo))
+            if best[0] >= 160: s.exec_cmd(TRAIN, best[1]); return True
+        if 'dq' in cats or 'warn' in cats:
+            s.exec_cmd(QUERY, s.pick_query()); return True
+        if 'plr' in cats or 'warn' in cats:
+            s.exec_cmd(MATCH, s.pick_match()); return True
+        s.exec_cmd(MATCH, s.pick_match()); return True
+
+    def run_topup(s, maxc=3000):
+        n = 0
+        while n < maxc and s.topup_step(): n += 1
+        return n
+
 
 def action_sequence(reps=200, ntrain=1680, nopt=20):
     seq = []
