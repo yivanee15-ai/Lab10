@@ -8,7 +8,9 @@
 // Timing      : inputs are driven on the falling edge, outputs are sampled on the falling edge
 //               (stable value of the previous rising edge).
 // ============================================================================
-module PATTERN (input logic clk, INF.PATTERN inf);
+`include "Usertype.sv"
+program automatic PATTERN(input clk, INF.PATTERN inf);
+import usertype::*;
   // ---------------------------------------------------------------- configuration
   localparam int NCMD     = 4119;
   localparam int LAT_MAX  = 2500;
@@ -4153,17 +4155,16 @@ module PATTERN (input logic clk, INF.PATTERN inf);
   int bld [0:6];
 
   // ---------------------------------------------------------------- bookkeeping
-  string dram_path; bit dram_found = 0;
-  int ncyc = 0, cmd_i = 0, n_last = 0, dbg = 0, stats = 0;
-  bit mon_en = 0, inputs_done = 0, got_out = 0;
-  longint lat_sum = 0; int lat_max = 0;
+  int ncyc, cmd_i, n_last, dbg, stats;
+  bit mon_en, inputs_done, got_out;
+  longint lat_sum; int lat_max;
   longint lat_act [0:3]; int cnt_act [0:3];
-  int cur_act = 0;
+  int cur_act;
   // AXI observation
-  int awq_a [0:15]; int awq_l [0:15]; int awq_n = 0; int w_beat = 0; int n_ar_hs = 0, n_aw_hs = 0;
+  int awq_a [0:15]; int awq_l [0:15]; int awq_n; int w_beat; int n_ar_hs, n_aw_hs;
 
 //MUT_BEGIN
-  int nowrong = 0;
+  int nowrong;
 //MUT_END
   task automatic wrong(input string why);
 //MUT_BEGIN
@@ -4175,25 +4176,20 @@ module PATTERN (input logic clk, INF.PATTERN inf);
   endtask
 
   // dram.dat is looked up in a few usual places (a +DRAM_FILE=<path> plusarg wins)
-  task automatic try_dram(input string p);
-    int fd;
-    if (!dram_found) begin
-      fd = $fopen(p, "r");
-      if (fd != 0) begin $fclose(fd); dram_path = p; dram_found = 1; end
-    end
-  endtask
-  task automatic find_dram_file();
-    string pa;
-    dram_found = 0; dram_path = DRAM_FILE;
-    if ($value$plusargs("DRAM_FILE=%s", pa)) try_dram(pa);
-    try_dram(DRAM_FILE);
-    try_dram("../00_TESTBED/dram.dat");
-    try_dram("../00_TESTBED/DRAM/dram.dat");
-    try_dram("dram.dat");
-    try_dram("00_TESTBED/dram.dat");
-    try_dram("../dram.dat");
-    try_dram("../../dram.dat");
-  endtask
+  function automatic string find_dram_file();
+    string cand [0:7]; string pa; int fd;
+    for (int i = 0; i < 8; i++) cand[i] = "";
+    if ($value$plusargs("DRAM_FILE=%s", pa)) cand[0] = pa;
+    cand[1] = DRAM_FILE;                    cand[2] = "../00_TESTBED/DRAM/dram.dat";
+    cand[3] = "../00_TESTBED/dram.dat";     cand[4] = "dram.dat";
+    cand[5] = "00_TESTBED/DRAM/dram.dat";   cand[6] = "../dram.dat"; cand[7] = "../../dram.dat";
+    for (int i = 0; i < 8; i++)
+      if (cand[i] != "") begin
+        fd = $fopen(cand[i], "r");
+        if (fd != 0) begin $fclose(fd); return cand[i]; end
+      end
+    return DRAM_FILE;
+  endfunction
 
   // ---------------------------------------------------------------- helpers
   function automatic int doy_of(input int m, input int d); return cumd[m - 1] + d; endfunction
@@ -4432,7 +4428,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
   task automatic last_mark(); n_last = ncyc; inputs_done = 1; got_out = 0; n_ar_hs = 0; n_aw_hs = 0; endtask
 
 //MUT_BEGIN
-  int mut = 0, mut_cmd = 40, mut_done = 0;
+  int mut, mut_cmd, mut_done;
   // sends one deliberately illegal command; returns 1 when the normal flow must be skipped
   task automatic send_mutated(input int act, input int t, input int slot, input int ty, input int mo, input int h, input int a, input int m, input int d);
     case (mut)
@@ -4473,6 +4469,11 @@ module PATTERN (input logic clk, INF.PATTERN inf);
   // ---------------------------------------------------------------- main
   logic [15:0] cw; int c_act, c_t, c_slot, c_ty, c_mo, c_h, c_a, c_doy, c_m, c_d;
   initial begin
+    ncyc = 0; cmd_i = 0; n_last = 0; dbg = 0; stats = 0; mon_en = 0; inputs_done = 0; got_out = 0; lat_sum = 0; lat_max = 0; cur_act = 0;
+    awq_n = 0; w_beat = 0; n_ar_hs = 0; n_aw_hs = 0;
+//MUT_BEGIN
+    mut = 0; mut_cmd = 40; mut_done = 0; nowrong = 0;
+//MUT_END
     for (int i = 0; i < 4; i++) begin lat_act[i] = 0; cnt_act[i] = 0; end
     cumd[0] = 0; cumd[1] = 31; cumd[2] = 59; cumd[3] = 90; cumd[4] = 120; cumd[5] = 151;
     cumd[6] = 181; cumd[7] = 212; cumd[8] = 243; cumd[9] = 273; cumd[10] = 304; cumd[11] = 334; cumd[12] = 365;
@@ -4482,8 +4483,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
 //MUT_END
     void'($value$plusargs("STATS=%d", stats));
     for (int i = 0; i < 131072; i++) init_mem[i] = 8'h00;
-    find_dram_file();
-    $readmemh(dram_path, init_mem);
+    $readmemh(find_dram_file(), init_mem);
     for (int i = 0; i < 131072; i++) shadow[i] = init_mem[i];
     load_state();
     inf.rst_n = 1; inf.in_valid_action = 0; inf.in_valid_date = 0; inf.in_valid_team = 0; inf.in_valid_option = 0; inf.D = 0;
@@ -4539,4 +4539,4 @@ module PATTERN (input logic clk, INF.PATTERN inf);
     $display("Congratulations");
     $finish;
   end
-endmodule
+endprogram
