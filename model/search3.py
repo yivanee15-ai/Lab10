@@ -3,7 +3,7 @@ import plan3, multiprocessing as mp
 def run(a):
     seed, wd, wpot, cm, ct, cb = a
     t0 = time.time()
-    r = plan3.run_plan(seed, wd, wpot, lattice=False, cm=cm, ct=ct, cb=cb)
+    r = plan3.run_plan(seed, wd, wpot, lattice=False, engineer=bool(int(os.environ.get('ENGINEER', '0'))), cm=cm, ct=ct, cb=cb)
     if r is None: return (a, 'noinit')
     d, P = r
     return (a, P.cov.missing(), {k: len(v) for k, v in P.cov.deficits().items()}, sorted(P.muts), P.npre, int(time.time() - t0))

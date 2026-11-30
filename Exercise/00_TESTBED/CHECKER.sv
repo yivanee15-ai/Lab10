@@ -173,6 +173,10 @@ import usertype::*;
   logic [1:0] cur_act = 0; logic [1:0] f_team0 = 0, f_team1 = 0; int f_nteam = 0; logic [3:0] f_qmonth = 0;
   int        md [0:11] = '{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31};
 
+`ifdef GAPSTAT
+  int gmin7 = 999, gmax7 = 0, gmin8 = 999, gmax8 = 0;
+  final $display("GAPSTAT field_gap min=%0d max=%0d out_to_action min=%0d max=%0d", gmin7, gmax7, gmin8, gmax8);
+`endif
   // per-cycle condition flags
   bit c1, c2, c3, c4, c5, c6, c7, c8, c9, c10, c11, c12, c13, c14;
   bit any_valid, first_in_cmd;
@@ -213,13 +217,23 @@ import usertype::*;
         case (st)
           S_IDLE: begin
             if (!va) c9 = 1;                                          // a field without its action
-            else if (seen_out) begin d_gap = cyc - out_cyc; if (d_gap < GAP_MIN || d_gap > GAP_MAX) c8 = 1; end
+            else if (seen_out) begin
+              d_gap = cyc - out_cyc; if (d_gap < GAP_MIN || d_gap > GAP_MAX) c8 = 1;
+`ifdef GAPSTAT
+              if (d_gap < gmin8) gmin8 = d_gap; if (d_gap > gmax8) gmax8 = d_gap;
+`endif
+            end
           end
           S_FIELDS: begin
             if (va) c9 = 1;                                           // previous command is missing a field
             else begin
               if ((exp_kind[exp_i] == 1 && !vd) || (exp_kind[exp_i] == 2 && !vt) || (exp_kind[exp_i] == 3 && !vo)) c9 = 1;   // wrong order
-              else begin d_gap = cyc - last_valid_cyc; if (d_gap < GAP_MIN || d_gap > GAP_MAX) c7 = 1; end
+              else begin
+                d_gap = cyc - last_valid_cyc; if (d_gap < GAP_MIN || d_gap > GAP_MAX) c7 = 1;
+`ifdef GAPSTAT
+                if (d_gap < gmin7) gmin7 = d_gap; if (d_gap > gmax7) gmax7 = d_gap;
+`endif
+              end
             end
           end
           default: begin                                              // all fields sent, waiting for out_valid

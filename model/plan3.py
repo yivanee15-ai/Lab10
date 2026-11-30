@@ -18,7 +18,7 @@ LFN = [lfsr(i) for i in range(256)]
 LFN_T2 = [lfsr(i, 2) for i in range(256)]
 
 MUTANTS = [
- 'mb_qd_gt', 'mb_qs_gt', 'mb_qa_gt', 'mb_tie_big', 'mb_k_tie_big', 'mb_s_tie_big', 'mb_chaser_noexcl', 'mb_one_beater', 'mb_two_chasers', 'mb_ks_same',
+ 'mb_qd_gt', 'mb_qs_gt', 'mb_qa_gt', 'mb_tie_big', 'mb_k_tie_big', 'mb_conflict_tie', 'mb_s_tie_big', 'mb_chaser_noexcl', 'mb_one_beater', 'mb_two_chasers', 'mb_ks_same',
  'mt_exp_easy_m1', 'mt_exp_norm_m1', 'mt_exp_hard_m1', 'mt_exp_easy_p1', 'mt_exp_norm_p1', 'mt_exp_hard_p1',
  'mt_a_plus1', 'mt_a_ceil', 'mt_b_tie_rev', 'mt_b_delta', 'mt_c_thr', 'mt_c_16384', 'mt_d_shift3', 'mt_d_cap5046', 'mt_d_cap5048',
  'mt_hard_s3', 'mt_easy_s3', 'mt_easy_ceil', 'mt_hard_ceil', 'mt_sat_ge',
@@ -76,6 +76,15 @@ class St:
                 if m == 'mb_s_tie_big' and tot == best and k == K and sd > S_: better = True
                 if better: best = tot; K = k; S_ = sd
         if best < 0: return None
+        if m == 'mb_conflict_tie' and QD and QS:
+            ks = max(QD, key=lambda p: (s.D[b + p], -p)); ss = max(QS, key=lambda p: (s.S[b + p], -p))
+            if ks == ss:
+                k2 = [p for p in QD if p != ks]; s2 = [p for p in QS if p != ss]
+                o1 = (ks, max(s2, key=lambda p: (s.S[b + p], -p))) if s2 else None
+                o2 = (max(k2, key=lambda p: (s.D[b + p], -p)), ss) if k2 else None
+                if o1 and o2:
+                    t1 = s.D[b + o1[0]] + s.S[b + o1[1]]; t2 = s.D[b + o2[0]] + s.S[b + o2[1]]
+                    if t1 == t2: K, S_ = (o1 if o1[0] > o2[0] else o2)
         ch = {K, S_}
         BB = []
         tie_big = (m == 'mb_tie_big')
@@ -556,7 +565,7 @@ def action_sequence(reps=200, ntrain=1680, nopt=20):
 
 BOUNDARY = [16382, 16383, 16384, 65535, 65534, 63487, 63488, 2047, 2048, 1023, 1024, 4095, 4096]
 EXPB = [2047, 2048, 8191, 8192, 16383, 16384, 2047, 8191, 16383]
-def initial_state(seed, lo=8192, hi=60000, inject=8, engineer=False, lattice=False):
+def initial_state(seed, lo=8192, hi=60000, inject=8, engineer=False, lattice=False, tie_ks=True):
     import random, qme_model as Q
     rng = random.Random(seed); d = {}
     P = {}                                              # (t,p) -> [A,D,S,E]
@@ -582,6 +591,11 @@ def initial_state(seed, lo=8192, hi=60000, inject=8, engineer=False, lattice=Fal
         for p in range(16):
             if p in ids: P[(2, p)][0] = av[ids.index(p)]; P[(2, p)][1] = low(); P[(2, p)][2] = lows()
             else: P[(2, p)][0] = low()
+    if tie_ks:
+        for p in range(16):
+            P[(3, p)][1] = min(P[(3, p)][1], 48000 + rng.randrange(0, 1000)); P[(3, p)][2] = min(P[(3, p)][2], 48000 + (rng.randrange(0, 1000) // 1024) * 1024)
+        P[(3, 0)][1] = 60000; P[(3, 0)][2] = 60000          # K* == S*
+        P[(3, 1)][1] = 50000; P[(3, 2)][2] = 50000          # K2 / S2 : both options total 110000
     for (t, p), v in P.items(): d[Q.prof_addr(t, p)] = Q.pack_prof(*v)
     for t in range(4): d[Q.ctx_addr(t)] = 0
     for t in range(4):
