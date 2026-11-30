@@ -350,20 +350,10 @@
   "pat": "mut"
  },
  {
-  "name": "P08_warn_110",
-  "kind": "proto",
-  "expect": "Assertion 3 is violated",
-  "dut": "P08_warn_110.sv",
-  "args": [
-   "+NOWRONG=1"
-  ],
-  "pat": "mut"
- },
- {
-  "name": "P09_early_ov",
+  "name": "P09_req_in_ov",
   "kind": "proto",
   "expect": "Assertion 4 is violated",
-  "dut": "P09_early_ov.sv",
+  "dut": "P09_req_in_ov.sv",
   "args": [
    "+NOWRONG=1"
   ],

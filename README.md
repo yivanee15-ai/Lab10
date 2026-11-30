@@ -40,7 +40,16 @@ Ten cover groups (items 1–10 of the spec; `option.at_least` as required) and 1
 counted by shadow counters (`[SHADOW-COV] bins=319 missing=0`); the covergroup text itself could not be compiled here.
 
 ## 4. Verification done here (Verilator 5.020, stand-in DRAM with 30/30 latency)
-See `docs/RESULTS.md`.
+Details in `docs/RESULTS.md`. Headline: coverage 319/319 bins, five independent QME RTLs pass, 76/82 injected faults caught
+(all 14 assertions exercised), coverage run = **435 832 cycles = 6.54 ms** (limit 12 ms). Three pattern versions are kept in `versions/`.
+
+Reproduce:
+```bash
+python3 model/test_model.py ; python3 model/diff_test.py          # golden model vs the spec example and vs Lab09's model
+python3 model/gen_final.py v3 757 2 3                             # plan + independent coverage check + write PATTERN.sv/dram.dat
+CHK=1 sim_env/run.sh sim_env/dut/QME_v5.sv +STATS=1               # simulate (prints Congratulations, [SHADOW-COV], STATS)
+python3 sim_env/mutants/make.py && python3 sim_env/mutants/run_all.py   # mutation suite (about 25 minutes)
+```
 
 ## 5. Assumptions you must check against the TA's files (I did not have them)
 * `INF.sv` has the signal names of the Lab09 spec and a `CHECKER` modport; the checker is `module Checker(input clk, INF.CHECKER inf)`.

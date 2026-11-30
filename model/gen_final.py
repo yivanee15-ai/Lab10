@@ -61,9 +61,10 @@ def v2_log(P, d0, npre):
 def main():
     ver = sys.argv[1]; seed, wd, wpot = [int(x) for x in sys.argv[2:5]]
     outdir = sys.argv[5] if len(sys.argv) > 5 else os.path.join(ROOT, 'Exercise', '00_TESTBED')
-    d, P = plan3.run_plan(seed, wd, wpot)
+    cost = dict(cm=100, ct=40, cb=60) if ver == 'v3' else {}
+    d, P = plan3.run_plan(seed, wd, wpot, **cost)
     log = P.log
-    if ver == 'v2': log = v2_log(P, d, P.npre)
+    if ver in ('v2', 'v3'): log = v2_log(P, d, P.npre)
     # ---- independent verification with qme_model + cov (a different implementation of the golden model)
     d0 = d
     cv, dfin, outs = replay_words(d0, log)

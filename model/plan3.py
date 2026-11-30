@@ -479,24 +479,25 @@ class Planner:
 
     # ---- prefix phase: pick the single command (any action) that distinguishes the most alive mutants
     def pick_free(s):
-        st = s.st; best = None
-        def consider(act, k):
-            nonlocal best
-            n = s.kills(act, k)
-            if n > 0 and (best is None or n > best[0]): best = (n, act, k)
-        for t in range(4): consider(BUILD, dict(t=t))
-        for t in range(4):
-            for slot in range(7):
-                for ty in range(4):
-                    for mo in range(3): consider(TRAIN, dict(t=t, slot=slot, ty=ty, mo=mo))
-        for h in range(4):
-            for a in range(4):
-                if h == a: continue
-                for di in range(0, 365, 2):
-                    mo, dd = DATES[di]
-                    consider(MATCH, dict(h=h, a=a, m=mo, d=dd))
-                    consider(QUERY, dict(h=h, a=a, m=mo, d=dd))
-        return best
+        """order matters: boundary tests that depend on the initial Exp/attribute values (Training, Build) are done before
+        Matches (which move every starter by +-2048) and Queries."""
+        st = s.st
+        def best_of(cands):
+            best = None
+            for act, k in cands:
+                n = s.kills(act, k)
+                if n > 0 and (best is None or n > best[0]): best = (n, act, k)
+            return best
+        groups = [
+            lambda: [(TRAIN, dict(t=t, slot=slot, ty=ty, mo=mo)) for t in range(4) for slot in range(7) for ty in range(4) for mo in range(3)],
+            lambda: [(BUILD, dict(t=t)) for t in range(4)],
+            lambda: [(QUERY, dict(h=h, a=a, m=DATES[di][0], d=DATES[di][1])) for h in range(4) for a in range(4) if h != a for di in range(0, 365, 2)],
+            lambda: [(MATCH, dict(h=h, a=a, m=DATES[di][0], d=DATES[di][1])) for h in range(4) for a in range(4) if h != a for di in range(0, 365, 2)],
+        ]
+        for g in groups:
+            b = best_of(g())
+            if b is not None: return b
+        return None
 
     def run_prefix(s, nmax):
         n = 0
@@ -587,15 +588,30 @@ def initial_state(seed, lo=8192, hi=60000, inject=8, engineer=False, lattice=Fal
         r = Q.build_team(d, t)
         if not r.complete: return None, None
         d[Q.ctx_addr(t)] = r.info
-    # boundary values planted in starters (Exp everywhere, A/D only in team 3 so the engineered pools stay intact)
-    for t in range(4):
-        starters = Q.unpack_ctx(d[Q.ctx_addr(t)])
-        for _ in range(2):
-            p = rng.choice(starters); v = list(Q.unpack_prof(d[Q.prof_addr(t, p)])); v[3] = rng.choice(EXPB)
-            d[Q.prof_addr(t, p)] = Q.pack_prof(*v)
-    for _ in range(inject):
-        p = rng.choice(Q.unpack_ctx(d[Q.ctx_addr(3)])); v = list(Q.unpack_prof(d[Q.prof_addr(3, p)])); v[rng.randrange(2)] = rng.choice(BOUNDARY)
-        d[Q.prof_addr(3, p)] = Q.pack_prof(*v)
+    # deterministic boundary values planted in the starters (they sit in the initial Team Contexts)
+    def setv(t, slot, idx, val):
+        p = Q.unpack_ctx(d[Q.ctx_addr(t)])[slot]; v = list(Q.unpack_prof(d[Q.prof_addr(t, p)])); v[idx] = val
+        d[Q.prof_addr(t, p)] = Q.pack_prof(*v)
+    def setall(t, slot, vals):
+        p = Q.unpack_ctx(d[Q.ctx_addr(t)])[slot]; v = list(Q.unpack_prof(d[Q.prof_addr(t, p)])); v[:len(vals)] = vals
+        d[Q.prof_addr(t, p)] = Q.pack_prof(*v)
+    if inject:
+        # Exp exactly at / one below the three Exp_needed values (every mode, both sides of the threshold)
+        for t, (e1, e2, e3) in enumerate(((2047, 2048, 8191), (8192, 16383, 16384), (2047, 8191, 16383), (2048, 8192, 16384))):
+            setv(t, 0, 3, e1); setv(t, 1, 3, e2); setv(t, 2, 3, e3)
+        # ties inside Training type B: A=D, D=S, A=S, A=D=S
+        for slot, tie in ((3, 'AD'), (4, 'DS'), (5, 'AS'), (6, 'ADS')):
+            p = Q.unpack_ctx(d[Q.ctx_addr(3)])[slot]; a, dd, sp, e = Q.unpack_prof(d[Q.prof_addr(3, p)])
+            x = rng.randrange(lo, hi) & ~1023
+            if tie == 'AD': a = dd = x
+            elif tie == 'DS': dd = sp = x
+            elif tie == 'AS': a = sp = x
+            else: a = dd = sp = x
+            d[Q.prof_addr(3, p)] = Q.pack_prof(a, dd, sp, max(e, 16384))
+        # Training type C: attribute exactly 16382 / 16383 / 16384 / 16381
+        for slot, (idx, val) in zip((0, 1, 2), ((0, 16382), (1, 16381), (2, 16382))):
+            p = Q.unpack_ctx(d[Q.ctx_addr(2)])[slot]; v = list(Q.unpack_prof(d[Q.prof_addr(2, p)])); v[idx] = val; v[3] = max(v[3], 16384)
+            d[Q.prof_addr(2, p)] = Q.pack_prof(*v)
     for h in range(4):
         for a in range(4):
             if h != a:

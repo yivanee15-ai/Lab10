@@ -332,7 +332,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
                idle(IN_IDLE); pulse_option(1, 1, 1); end
       93: begin pulse_action(2); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); pulse_date(m, d); idle(IN_IDLE); pulse_team(a); end
       94: begin pulse_team(h); idle(IN_IDLE); pulse_action(0); end
-      95: begin pulse_action(0); idle(IN_IDLE); pulse_team(t); idle(IN_IDLE); pulse_option(1, 1, 1); end
+      95: begin pulse_action(0); idle(IN_IDLE); last_mark(); pulse_team(t); idle(IN_IDLE); pulse_option(1, 1, 1); end
       96: begin pulse_action(3); idle(IN_IDLE); pulse_date(m, d); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); pulse_action(0); end
       101: begin pulse_action(3); idle(IN_IDLE); pulse_date(0, 5); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end
       102: begin pulse_action(3); idle(IN_IDLE); pulse_date(13, 5); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end

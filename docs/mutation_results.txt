@@ -1,0 +1,83 @@
+MISS F01_qd_gt                          expect=Wrong Answer               got=Congratulations
+MISS F02_qs_gt                          expect=Wrong Answer               got=Congratulations
+MISS F03_qa_gt                          expect=Wrong Answer               got=Congratulations
+OK   F04_tie_large_id                   expect=Wrong Answer               got=Wrong Answer
+MISS F05_ks_tie_K                       expect=Wrong Answer               got=Congratulations
+OK   F06_ks_opt                         expect=Wrong Answer               got=Wrong Answer
+OK   F07_typeA_plus1                    expect=Wrong Answer               got=Wrong Answer
+OK   F08_typeB_delta                    expect=Wrong Answer               got=Wrong Answer
+OK   F09_typeC_16384                    expect=Wrong Answer               got=Wrong Answer
+OK   F10_typeD_shift                    expect=Wrong Answer               got=Wrong Answer
+OK   F11_typeD_cap                      expect=Wrong Answer               got=Wrong Answer
+OK   F12_hard_scale                     expect=Wrong Answer               got=Wrong Answer
+OK   F13_easy_scale                     expect=Wrong Answer               got=Wrong Answer
+OK   F14_exp_hard                       expect=Wrong Answer               got=Wrong Answer
+OK   F15_exp_normal                     expect=Wrong Answer               got=Wrong Answer
+OK   F16_exp_easy                       expect=Wrong Answer               got=Wrong Answer
+OK   F17_lfsr_tap                       expect=Wrong Answer               got=Wrong Answer
+MISS F18_seed_zero                      expect=Wrong Answer               got=Congratulations
+OK   F19_catchH_gt                      expect=Wrong Answer               got=Wrong Answer
+OK   F20_catchA_gt                      expect=Wrong Answer               got=Wrong Answer
+OK   F21_interf_shift                   expect=Wrong Answer               got=Wrong Answer
+OK   F23_draw_1000                      expect=Wrong Answer               got=Wrong Answer
+OK   F24_sat_no_exp                     expect=Wrong Answer               got=Wrong Answer
+OK   F25_doy_month                      expect=Wrong Answer               got=Wrong Answer
+OK   F26_query_91                       expect=Wrong Answer               got=Wrong Answer
+OK   F27_query_wrap                     expect=Wrong Answer               got=Wrong Answer
+OK   F28_pairidx                        expect=Wrong Answer               got=Wrong Answer
+OK   F29_opt_mode3                      expect=Wrong Answer               got=Wrong Answer
+OK   F30_draw_exp                       expect=Wrong Answer               got=Wrong Answer
+OK   F31_one_beater                     expect=Wrong Answer               got=Wrong Answer
+OK   F32_avg_div                        expect=Wrong Answer               got=Wrong Answer
+MISS F33_goal_shift                     expect=Wrong Answer               got=Congratulations
+OK   F34_score150                       expect=Wrong Answer               got=Wrong Answer
+OK   F35_a_wins_goal                    expect=Wrong Answer               got=Wrong Answer
+OK   F36_loser_exp                      expect=Wrong Answer               got=Wrong Answer
+OK   P01_ov_2cycles                     expect=Assertion 1 is violated    got=Assertion 1 is violated
+OK   P02_info_after                     expect=Assertion 2 is violated    got=Assertion 2 is violated
+OK   P03_complete_low                   expect=Assertion 2 is violated    got=Assertion 2 is violated
+OK   P04_warn_low                       expect=Assertion 2 is violated    got=Assertion 2 is violated
+OK   P05_info_nocomp                    expect=Assertion 3 is violated    got=Assertion 3 is violated
+OK   P06_sat_incomplete                 expect=Assertion 3 is violated    got=Assertion 3 is violated
+OK   P07_opt_complete                   expect=Assertion 3 is violated    got=Assertion 3 is violated
+OK   P09_req_in_ov                      expect=Assertion 4 is violated    got=Assertion 4 is violated
+OK   P10_arid_reuse                     expect=Assertion 11 is violated   got=Assertion 11 is violated
+OK   P11_awid_reuse                     expect=Assertion 11 is violated   got=Assertion 11 is violated
+OK   P12_ar_addr_chg                    expect=Assertion 12 is violated   got=Assertion 12 is violated
+OK   P13_ar_valid_drop                  expect=Assertion 12 is violated   got=Assertion 12 is violated
+OK   P14_aw_addr_chg                    expect=Assertion 12 is violated   got=Assertion 12 is violated
+OK   P15_w_data_chg                     expect=Assertion 12 is violated   got=Assertion 12 is violated
+OK   P16_w_valid_drop                   expect=Assertion 12 is violated   got=Assertion 12 is violated
+OK   P17_ar_unaligned                   expect=Assertion 13 is violated   got=Assertion 13 is violated
+OK   P18_ar_len4                        expect=Assertion 13 is violated   got=Assertion 13 is violated
+OK   P19_aw_len4                        expect=Assertion 13 is violated   got=Assertion 13 is violated
+OK   P20_ar_size                        expect=Assertion 13 is violated   got=Assertion 13 is violated
+OK   P21_aw_burst                       expect=Assertion 13 is violated   got=Assertion 13 is violated
+OK   P22_wstrb                          expect=Assertion 13 is violated   got=Assertion 13 is violated
+OK   P23_aw_unaligned                   expect=Assertion 13 is violated   got=Assertion 13 is violated
+OK   P24_wlast_low                      expect=Assertion 14 is violated   got=Assertion 14 is violated
+OK   P25_w_before_aw                    expect=Assertion 14 is violated   got=Assertion 14 is violated
+OK   M005_overlap_date-team_valids      expect=Assertion 5 is violated    got=Assertion 5 is violated
+OK   M006_valid_in_the_out_valid_cycle  expect=Assertion 6 is violated    got=Assertion 6 is violated
+OK   M071_gap_1_(build)                 expect=Assertion 7 is violated    got=Assertion 7 is violated
+OK   M072_gap_9_(build)                 expect=Assertion 7 is violated    got=Assertion 7 is violated
+OK   M073_gap_1_date->team              expect=Assertion 7 is violated    got=Assertion 7 is violated
+OK   M074_gap_9_team->team              expect=Assertion 7 is violated    got=Assertion 7 is violated
+OK   M075_gap_1_team->option            expect=Assertion 7 is violated    got=Assertion 7 is violated
+OK   M081_next_action_1_cycle_after_out_valid expect=Assertion 8 is violated    got=Assertion 8 is violated
+OK   M082_next_action_8_cycles_after_out_valid expect=Assertion 8 is violated    got=Assertion 8 is violated
+OK   M083_action_before_out_valid       expect=Assertion 8 is violated    got=Assertion 8 is violated
+OK   M091_training_without_option       expect=Assertion 9 is violated    got=Assertion 9 is violated
+OK   M092_extra_option_after_match      expect=Assertion 9 is violated    got=Assertion 9 is violated
+OK   M093_team_before_date              expect=Assertion 9 is violated    got=Assertion 9 is violated
+OK   M094_team_without_action           expect=Assertion 9 is violated    got=Assertion 9 is violated
+OK   M095_build_with_option             expect=Assertion 9 is violated    got=Assertion 9 is violated
+OK   M096_query_missing_away_team       expect=Assertion 9 is violated    got=Assertion 9 is violated
+OK   M101_month_0                       expect=Assertion 10 is violated   got=Assertion 10 is violated
+OK   M102_month_13                      expect=Assertion 10 is violated   got=Assertion 10 is violated
+OK   M103_day_0                         expect=Assertion 10 is violated   got=Assertion 10 is violated
+OK   M104_2-29                          expect=Assertion 10 is violated   got=Assertion 10 is violated
+OK   M105_4-31                          expect=Assertion 10 is violated   got=Assertion 10 is violated
+OK   M106_month_14                      expect=Assertion 10 is violated   got=Assertion 10 is violated
+OK   M107_12-32                         expect=Assertion 10 is violated   got=Assertion 10 is violated
+detected 76 / 82
