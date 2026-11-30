@@ -25,6 +25,8 @@ MUTANTS = [
  'mm_tap2', 'mm_catchh_gt', 'mm_catcha_gt', 'mm_interf3', 'mm_avg4', 'mm_goal11', 'mm_both_try', 'mm_draw1000', 'mm_draw_exp',
  'mm_sat_noexp', 'mm_loser2047', 'mm_score140', 'mm_tie_home', 'mm_nocatchwin', 'mm_pairswap', 'mm_sat_winner_only', 'mm_def_all',
  'mq_gt91', 'mq_ge90', 'mq_wrap364', 'mq_doy_mon', 'mq_nowrap',
+ 'mq_doy_leap', 'mq_doy_dec', 'mm_seedswap', 'mm_away_interf', 'mm_sat_eq', 'mm_sat_exp_draw', 'mb_beater_noexcl', 'mb_chasers_first',
+ 'mt_cap_after_mode', 'mm_goal_owndef',
 ]
 
 class St:
@@ -44,6 +46,8 @@ class St:
     def doy(s, m, d):
         v = CUMD[m - 1] + d
         if s.mut == 'mq_doy_mon' and m > 3: v -= 1
+        if s.mut == 'mq_doy_leap' and m > 2: v += 1
+        if s.mut == 'mq_doy_dec' and m == 12: v -= 1
         return v
 
     def load(s, dram):
@@ -86,12 +90,31 @@ class St:
                     t1 = s.D[b + o1[0]] + s.S[b + o1[1]]; t2 = s.D[b + o2[0]] + s.S[b + o2[1]]
                     if t1 == t2: K, S_ = (o1 if o1[0] > o2[0] else o2)
         ch = {K, S_}
+        if m == 'mb_chasers_first':
+            CC0 = []
+            for _ in range(3):
+                bp = -1; bv = -1
+                for p in QA:
+                    if p in ch: continue
+                    if s.A[b + p] > bv: bv = s.A[b + p]; bp = p
+                if bp < 0: return None
+                CC0.append(bp); ch.add(bp)
+            BB0 = []
+            for _ in range(2):
+                bp = -1; bv = -1
+                for p in QD:
+                    if p in ch: continue
+                    if s.D[b + p] > bv: bv = s.D[b + p]; bp = p
+                if bp < 0: return None
+                BB0.append(bp); ch.add(bp)
+            return [K] + CC0 + BB0 + [S_]
         BB = []
         tie_big = (m == 'mb_tie_big')
         for _ in range(2):
             bp = -1; bv = -1
             for p in QD:
-                if p in ch: continue
+                if p in ch and m != 'mb_beater_noexcl': continue
+                if p in BB: continue
                 if s.D[b + p] > bv or (tie_big and s.D[b + p] == bv): bv = s.D[b + p]; bp = p
             if bp < 0:
                 if m == 'mb_one_beater': bp = 0
@@ -141,7 +164,7 @@ class St:
         else:
             sh = 3 if m == 'mt_d_shift3' else 4
             cap = 5046 if m == 'mt_d_cap5046' else (5048 if m == 'mt_d_cap5048' else 5047)
-            dl = [min(3000 + ((65535 - x) >> sh), cap) for x in v]
+            dl = [min(3000 + ((65535 - x) >> sh), cap) if m != 'mt_cap_after_mode' else 3000 + ((65535 - x) >> sh) for x in v]
         if mo == 0:
             if m == 'mt_easy_s3': dl = [x - x // 8 for x in dl]
             elif m == 'mt_easy_ceil': dl = [x - (x + 3) // 4 for x in dl]
@@ -150,6 +173,7 @@ class St:
             if m == 'mt_hard_s3': dl = [x + x // 8 for x in dl]
             elif m == 'mt_hard_ceil': dl = [x + (x + 3) // 4 for x in dl]
             else: dl = [x + x // 4 for x in dl]
+        if m == 'mt_cap_after_mode' and ty == 3: dl = [min(x, 5047) for x in dl]
         sat = 0; n = []
         for x, d_ in zip(v, dl):
             r = x + d_
@@ -169,13 +193,13 @@ class St:
             hD = sum(s.D[i] for i in ih) // 7; aD = sum(s.D[i] for i in ia) // 7
         interf = max(s.S[ia[4]], s.S[ia[5]]) >> (3 if m == 'mm_interf3' else 2)
         ash = 11 if m == 'mm_goal11' else 12
-        gh = max(0, (hA >> ash) - (aD >> 14)); ga = max(0, (aA >> ash) - (hD >> 14))
-        return (s.S[ih[6]] >> 1, s.S[ia[6]] >> 1, interf, gh, ga)
+        gh = max(0, (hA >> ash) - (aD >> 14)); ga = max(0, (aA >> ash) - ((aD if m == 'mm_goal_owndef' else hD) >> 14))
+        return (s.S[ih[6]] >> 1, s.S[ia[6]] >> 1, interf, gh, ga, max(s.S[ih[4]], s.S[ih[5]]) >> 2)
 
     def match_core(s, st, seed):
         """returns res, catchH, catchA"""
         m = s.mut
-        hs, as_, interf, gh, ga = st
+        hs, as_, interf, gh, ga, ihome = st
         lf = LFN_T2 if m == 'mm_tap2' else LFN
         r1 = lf[seed]
         tH = hs + (r1 << 8) - interf
@@ -183,7 +207,7 @@ class St:
         ca = False
         if not ch or m == 'mm_both_try':
             r2 = lf[r1]
-            tA = as_ + (r2 << 8)
+            tA = as_ + (r2 << 8) - (ihome if m == 'mm_away_interf' else 0)
             ca = tA > 65536 if m == 'mm_catcha_gt' else tA >= 65536
         if m == 'mm_nocatchwin': res = 0 if gh > ga else (1 if gh < ga else 2)
         elif ch: res = 0
@@ -193,7 +217,7 @@ class St:
         return res, ch, ca
 
     def seed_of(s, h, a, mo, d):
-        sd = (s.doy(mo, d) & 0xFF) ^ h ^ (a << 2)
+        sd = (s.doy(mo, d) & 0xFF) ^ ((a ^ (h << 2)) if s.mut == 'mm_seedswap' else (h ^ (a << 2)))
         return sd if (sd or s.mut == 'mm_seed0') else 1
 
     def match_new(s, h, a, res):
@@ -215,6 +239,8 @@ class St:
                     flag = 0
                     if r > M16: r = M16; flag = 1
                     elif r < 0: r = 0; flag = 1
+                    elif m == 'mm_sat_eq' and r in (0, M16): flag = 1
+                    elif m == 'mm_sat_exp_draw' and res == 2 and idx == 3 and r in (0, M16): flag = 1
                     if m == 'mm_sat_noexp' and idx == 3: flag = 0
                     if m == 'mm_sat_winner_only' and sgn < 0: flag = 0
                     sat |= flag
