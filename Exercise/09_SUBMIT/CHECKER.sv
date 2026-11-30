@@ -10,7 +10,7 @@ import usertype::*;
 
   // ------------------------------------------------------------------ constants
   localparam int GAP_MIN = 2;      // legal distance (cycles) between two input valids of one command
-  localparam int GAP_MAX = 6;      //   (2..5 cycles after the previous valid, or 2..5 idle cycles in between)
+  localparam int GAP_MAX = 5;      //   (TA pattern: fields 2..5 apart, next action 2 cycles after out_valid)
   localparam logic [1:0] ACT_BUILD = 2'd0, ACT_TRAIN = 2'd1, ACT_MATCH = 2'd2, ACT_QUERY = 2'd3;
 
   // ------------------------------------------------------------------ local copies of the interface

@@ -14,8 +14,8 @@ import usertype::*;
   // ---------------------------------------------------------------- configuration
   localparam int NCMD     = @@NCMD@@;
   localparam int LAT_MAX  = 2500;
-  localparam int IN_IDLE  = 2;     // idle cycles between two input valids of one command (distance 3)
-  localparam int OUT_IDLE = 3;     // next action valid is sent 3 cycles after out_valid
+  localparam int IN_IDLE  = 1;     // idle cycles between two input valids of one command (distance 2)
+  localparam int OUT_IDLE = 2;     // next action valid is sent 2 cycles after out_valid
   parameter string DRAM_FILE = "../00_TESTBED/DRAM/dram.dat";   // path used by the TA TESTBED
 
   // ---------------------------------------------------------------- stimulus table
