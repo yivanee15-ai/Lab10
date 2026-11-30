@@ -14,7 +14,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
   localparam int LAT_MAX  = 2500;
   localparam int IN_IDLE  = 2;     // idle cycles between two input valids of one command (distance 3)
   localparam int OUT_IDLE = 3;     // next action valid is sent 3 cycles after out_valid
-  parameter string DRAM_FILE = "../00_TESTBED/dram.dat";   // first candidate; see find_dram_file()
+  parameter string DRAM_FILE = "../00_TESTBED/DRAM/dram.dat";   // first candidate; see find_dram_file()
 
   // ---------------------------------------------------------------- stimulus table
   logic [15:0] cmd_tab [0:NCMD-1];
@@ -4174,7 +4174,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
     dram_found = 0; dram_path = DRAM_FILE;
     if ($value$plusargs("DRAM_FILE=%s", pa)) try_dram(pa);
     try_dram(DRAM_FILE);
-    try_dram("../00_TESTBED/dram.dat");
+    try_dram("../00_TESTBED/DRAM/dram.dat");
     try_dram("../00_TESTBED/DRAM/dram.dat");
     try_dram("dram.dat");
     try_dram("00_TESTBED/dram.dat");

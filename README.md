@@ -51,8 +51,14 @@ CHK=1 sim_env/run.sh sim_env/dut/QME_v5.sv +STATS=1               # simulate (pr
 python3 sim_env/mutants/make.py && python3 sim_env/mutants/run_all.py   # mutation suite (about 25 minutes)
 ```
 
-## 5. Assumptions you must check against the TA's files (I did not have them)
-* `INF.sv` has the signal names of the Lab09 spec and a `CHECKER` modport; the checker is `module Checker(input clk, INF.CHECKER inf)`.
-* `PATTERN` is `module PATTERN(input clk, INF.PATTERN inf)`; `dram.dat` is searched as `../00_TESTBED/dram.dat`, `dram.dat`, … or `+DRAM_FILE=`.
+## 5. What is confirmed against the TA's files, and what is still an assumption
+Confirmed with the TA's `INF.sv`, `Usertype.sv`, `TESTBED.sv`, `message.txt` (copies in `sim_env/ta/`, the whole flow is simulated with them):
+* checker module is **`CHECKER`** with the `INF.CHECKER` modport, pattern is `PATTERN(.clk, .inf)`; `rst_n` is driven by the pattern.
+* `dram.dat` lives in **`00_TESTBED/DRAM/dram.dat`** (the pattern also tries a few other places and `+DRAM_FILE=`).
+* all messages are exactly those of `message.txt`; the TA's TESTBED itself prints `COVERAGE TIME 6537518 ns : within the 12000000 ns limit`.
+
+Still assumptions (files I did not have): the TA's `pseudo_DRAM.sv` (I use a stand-in with the same parameters, latency 30/30 fixed;
+its `DRAM_STRICT` checks are unknown), `TA_QME.sv`/`TA_PATTERN.sv`, the `01_RTL` scripts and `filelist.f`.
 * Input spacing: the pattern uses distance 3 (valid at t, next valid at t+3) — legal under both readings of "2~5". The checker accepts 2..6.
-* Latency: the checker side of the spec ("2500") is applied as `K − c − 1 ≤ 2500`.
+* Latency is applied as `K − c − 1 ≤ 2500`.
+* The `covergroup` text could not be compiled here (Verilator has none): run `./00_run_cov` and read `Coverage_Summary.log`.

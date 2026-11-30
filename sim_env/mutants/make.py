@@ -105,7 +105,7 @@ PROTO = {
 }
 
 def wrapper(name, decl, ov, cin):
-    L = ["module QME (input logic clk, INF.QME inf);", "  INF core();", "  QME_core u_core (.clk(clk), .inf(core.QME));"]
+    L = ["module QME (input logic clk, INF.QME inf);", "  INF core(clk);", "  QME_core u_core (.clk(clk), .inf(core.QME));"]
     for s in INS_USER: L.append("  assign core.%s = inf.%s;" % (s, s))
     for s in INS_DRAM: L.append("  assign core.%s = %s;" % (s, cin.get(s, 'inf.' + s)))
     if 'AW_READY' in cin: pass

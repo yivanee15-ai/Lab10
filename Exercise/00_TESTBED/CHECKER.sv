@@ -4,7 +4,7 @@
 //  - assertions are not checked while rst_n is low
 //  - cycle numbers are counted at the rising edge; values are the ones sampled by that edge
 // ============================================================================
-module Checker (input logic clk, INF.CHECKER inf);
+module CHECKER (input logic clk, INF.CHECKER inf);
 
   // ------------------------------------------------------------------ constants
   localparam int GAP_MIN = 2;      // legal distance (cycles) between two input valids of one command

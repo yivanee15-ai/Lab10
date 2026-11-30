@@ -1,5 +1,5 @@
 module QME (input logic clk, INF.QME inf);
-  INF core();
+  INF core(clk);
   QME_core u_core (.clk(clk), .inf(core.QME));
   assign core.rst_n = inf.rst_n;
   assign core.in_valid_action = inf.in_valid_action;

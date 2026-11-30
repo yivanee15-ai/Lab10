@@ -2,19 +2,20 @@
 `define PSEUDO_DRAM_SV
 // Stand-in AXI4 slave model for Lab09 with protocol checkers.
 // Latency convention: L=1 means the response is visible in the cycle right after the handshake.
-module pseudo_DRAM (input logic clk, INF.DRAM inf);
+module pseudo_DRAM_core #(parameter string P_IMG = "", parameter int P_RL = 1, parameter int P_BL = 1, parameter int P_WS = 0,
+                          parameter int P_AS = 0, parameter int P_RO = 0, parameter int P_SEED = 0) (input logic clk, INF.DRAM inf);
   // ---------------- parameters (released = smallest values); every one is also a plusarg
-  int DRAM_R_LATENCY   = 1;
-  int DRAM_B_LATENCY   = 1;
-  int DRAM_W_STALL     = 0;
-  int DRAM_AR_AW_STALL = 0;
+  int DRAM_R_LATENCY   = P_RL;
+  int DRAM_B_LATENCY   = P_BL;
+  int DRAM_W_STALL     = P_WS;
+  int DRAM_AR_AW_STALL = P_AS;
   int DRAM_GAP         = 0;
-  int DRAM_REORDER     = 0;
-  int DRAM_FIXED       = 0;   // 1: latency is exactly DRAM_R_LATENCY / DRAM_B_LATENCY (Lab10 setting)
-  int DRAM_SEED        = 0;
+  int DRAM_REORDER     = P_RO;
+  int DRAM_FIXED       = 1;   // 1: latency is exactly DRAM_R_LATENCY / DRAM_B_LATENCY (Lab10 setting)
+  int DRAM_SEED        = P_SEED;
   int trace            = 0;
   int DRAM_RANDRDY     = 0;   // 1: AR/AW/W READY toggle randomly every cycle (independent of VALID)
-  string dram_file     = "dram.dat";
+  string dram_file     = (P_IMG != "") ? P_IMG : "dram.dat";
 
   logic [7:0] mem [0:131071];
   int errors = 0;
@@ -219,5 +220,14 @@ module pseudo_DRAM (input logic clk, INF.DRAM inf);
       end
     end
   end
+endmodule
+
+// TA-style wrapper: same parameter names as the TA's TESTBED.sv uses
+module pseudo_DRAM #(parameter string DRAM_IMAGE = "", parameter int DRAM_R_LATENCY = 1, parameter int DRAM_B_LATENCY = 1,
+                     parameter int DRAM_W_STALL = 0, parameter int DRAM_AR_AW_STALL = 0, parameter int DRAM_REORDER = 0,
+                     parameter int DRAM_SEED = 0, parameter int DRAM_MAXOUT = 4, parameter int DRAM_STRICT = 1)
+                    (input logic clk, INF.DRAM inf);
+  pseudo_DRAM_core #(.P_IMG(DRAM_IMAGE), .P_RL(DRAM_R_LATENCY), .P_BL(DRAM_B_LATENCY), .P_WS(DRAM_W_STALL),
+                     .P_AS(DRAM_AR_AW_STALL), .P_RO(DRAM_REORDER), .P_SEED(DRAM_SEED)) core (.clk(clk), .inf(inf));
 endmodule
 `endif

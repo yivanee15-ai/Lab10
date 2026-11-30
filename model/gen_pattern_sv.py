@@ -39,7 +39,8 @@ def emit(d, words, outdir, tmpl, keep_mut=False, name='PATTERN.sv'):
     if not keep_mut: src = strip_mut(src)
     os.makedirs(outdir, exist_ok=True)
     open(os.path.join(outdir, name), "w").write(src)
-    open(os.path.join(outdir, "dram.dat"), "w").write(dram_dat(d))
+    os.makedirs(os.path.join(outdir, "DRAM"), exist_ok=True)
+    open(os.path.join(outdir, "DRAM", "dram.dat"), "w").write(dram_dat(d))
 
 if __name__ == '__main__':
     seed, wd, wpot, lo, hi = [int(x) for x in sys.argv[1:6]]
