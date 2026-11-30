@@ -29,17 +29,24 @@ def build(seed, wd, wpot, lo, hi, outdir=None, tmpl=None):
     words = [encode(a, dict(k)) for a, k, w, c in P.log]
     return d, P, words
 
-def emit(d, words, outdir, tmpl):
+def strip_mut(src):
+    import re
+    return re.sub(r'//MUT_BEGIN.*?//MUT_END\n', '', src, flags=re.S)
+
+def emit(d, words, outdir, tmpl, keep_mut=False, name='PATTERN.sv'):
     tab = "\n".join("    cmd_tab[%d] = 16'h%04X;" % (i, w) for i, w in enumerate(words))
     src = open(tmpl).read().replace("@@NCMD@@", str(len(words))).replace("@@TABLE@@", tab)
+    if not keep_mut: src = strip_mut(src)
     os.makedirs(outdir, exist_ok=True)
-    open(os.path.join(outdir, "PATTERN.sv"), "w").write(src)
+    open(os.path.join(outdir, name), "w").write(src)
     open(os.path.join(outdir, "dram.dat"), "w").write(dram_dat(d))
 
 if __name__ == '__main__':
     seed, wd, wpot, lo, hi = [int(x) for x in sys.argv[1:6]]
     d, P, words = build(seed, wd, wpot, lo, hi)
     emit(d, words, os.path.join(ROOT, "Exercise", "00_TESTBED"), os.path.join(ROOT, "model", "PATTERN.tmpl.sv"))
+    mdir = os.path.join(ROOT, 'sim_env', 'pat_mut')
+    emit(d, words, mdir, os.path.join(ROOT, 'model', 'PATTERN.tmpl.sv'), keep_mut=True)
     json.dump(dict(words=words, cfg=[seed, wd, wpot, lo, hi]), open(os.path.join(ROOT, "model", "table.json"), "w"))
     from collections import Counter
     print("commands:", len(words), Counter(w >> 14 for w in words), "warn:", sorted(Counter(w for a, k, w, c in P.log).items()))

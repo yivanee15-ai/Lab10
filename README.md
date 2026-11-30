@@ -1,0 +1,49 @@
+# Lab10 — Coverage & Assertion (Quidditch Match Engine)
+
+Deliverables (`Exercise/00_TESTBED/`): **`PATTERN.sv`**, **`CHECKER.sv`**, **`dram.dat`**, `filelist.f`.
+Everything else (`model/`, `sim_env/`) is the tooling that produced and verified them.
+
+## 1. What the lab asks for, and the whole input → output flow
+
+QME (Lab09) holds three kinds of 128-bit beats in DRAM: *Player Profile* (Attack/Defense/Speed/Exp), *Team Context*
+(the 7 starters) and *Pair Record* (result, date, score of the latest match of an ordered (Home, Away) pair).
+A command is a few one-cycle input valids (`action`, `date`, `team`, `option`), the DUT talks AXI4 to the DRAM and finally
+raises `out_valid` for exactly one cycle with `complete / warn_msg / out_info`.
+
+| Action | inputs (in order) | what the DUT does | out_info |
+|---|---|---|---|
+| Build_Team | action, team | read 16 profiles, pick K/S, 2 beaters, 3 chasers, write Team Context | the new Team Context |
+| Training | action, team, option{slot,type,mode} | read context, read the player, add Δ with saturation, write back | the new Profile |
+| Match | action, date, home, away | read 2 contexts + 14 profiles, goals, Snitch (LFSR seeded by day of year), update 14 players, write them + Pair Record | the new Pair Record |
+| Query | action, date, home, away | read the Pair Record, DeltaDays = (DOY(today) − DOY(record)) mod 365, > 90 → Date_Warn | Table 5 |
+
+Worked example (the spec's, reproduced bit-exactly by `model/test_model.py`): 3/1, Home = 0, Away = 1, TeamAttack 40000 / 20000,
+TeamDefense 50000 / 30000 → goals 8 : 1, seed = 60 ^ 0 ^ 4 = 0x38, r1 = 0x71 (no catch for Home), r2 = 0xE2 (Away catches)
+→ result "Away wins", ScoreHome 80, ScoreAway 160.
+
+## 2. How the pattern is built
+
+* **Golden model** (`model/qme_model.py`) and a second, independently written one (Lab09's) agree on 30 000 random commands
+  including edge values (`model/diff_test.py`). The SystemVerilog golden model inside `PATTERN.sv` is a third port of it.
+* **Command list** — the lower bound is fixed by the coverage goals: 84 cross bins × 20 = **1680 Training**, and the 16 action
+  transitions × 200 force ≥ 800 Build, Match and Query each → **≈ 4100 commands**. The action order is a de-Bruijn tour
+  (every transition exactly 200×). Parameters are chosen by a coverage-directed planner (`model/plan3.py`) that also keeps
+  45 Python *mutants* of the QME alive in lock-step and prefers commands that tell a mutant from the golden model.
+* The table is embedded in `PATTERN.sv` (no file reading except `dram.dat`); the pattern computes every expected value itself.
+* **Checks in PATTERN**: `out_valid/complete/warn_msg/out_info` of every command, latency ≤ 2500, no AR/AW handshake before the last input
+  valid (prefetch), no AXI traffic at all for Team_Warn/Option_Warn, final comparison of the *whole* DRAM (image rebuilt from the AXI write
+  traffic, so no hierarchical reference into the TA's DRAM is needed). First mismatch → `Wrong Answer` + `$finish`; success → `Congratulations`.
+
+## 3. CHECKER
+Ten cover groups (items 1–10 of the spec; `option.at_least` as required) and 14 assertions, each printing
+`Assertion X is violated` and stopping at the first violation. Verilator has no `covergroup`, so the same bins are also
+counted by shadow counters (`[SHADOW-COV] bins=319 missing=0`); the covergroup text itself could not be compiled here.
+
+## 4. Verification done here (Verilator 5.020, stand-in DRAM with 30/30 latency)
+See `docs/RESULTS.md`.
+
+## 5. Assumptions you must check against the TA's files (I did not have them)
+* `INF.sv` has the signal names of the Lab09 spec and a `CHECKER` modport; the checker is `module Checker(input clk, INF.CHECKER inf)`.
+* `PATTERN` is `module PATTERN(input clk, INF.PATTERN inf)`; `dram.dat` is searched as `../00_TESTBED/dram.dat`, `dram.dat`, … or `+DRAM_FILE=`.
+* Input spacing: the pattern uses distance 3 (valid at t, next valid at t+3) — legal under both readings of "2~5". The checker accepts 2..6.
+* Latency: the checker side of the spec ("2500") is applied as `K − c − 1 ≤ 2500`.

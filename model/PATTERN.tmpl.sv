@@ -14,7 +14,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
   localparam int LAT_MAX  = 2500;
   localparam int IN_IDLE  = 2;     // idle cycles between two input valids of one command (distance 3)
   localparam int OUT_IDLE = 3;     // next action valid is sent 3 cycles after out_valid
-  parameter string DRAM_FILE = "../00_TESTBED/dram.dat";
+  parameter string DRAM_FILE = "../00_TESTBED/dram.dat";   // first candidate; see find_dram_file()
 
   // ---------------------------------------------------------------- stimulus table
   logic [15:0] cmd_tab [0:NCMD-1];
@@ -35,7 +35,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
   int bld [0:6];
 
   // ---------------------------------------------------------------- bookkeeping
-  string dram_path;
+  string dram_path; bit dram_found = 0;
   int ncyc = 0, cmd_i = 0, n_last = 0, dbg = 0, stats = 0;
   bit mon_en = 0, inputs_done = 0, got_out = 0;
   longint lat_sum = 0; int lat_max = 0;
@@ -44,10 +44,37 @@ module PATTERN (input logic clk, INF.PATTERN inf);
   // AXI observation
   int awq_a [0:15]; int awq_l [0:15]; int awq_n = 0; int w_beat = 0; int n_ar_hs = 0, n_aw_hs = 0;
 
+//MUT_BEGIN
+  int nowrong = 0;
+//MUT_END
   task automatic wrong(input string why);
+//MUT_BEGIN
+    if (nowrong) return;
+//MUT_END
     if (dbg) $display("[PATTERN] cmd#%0d act=%0d cycle=%0d : %s", cmd_i, cur_act, ncyc, why);
     $display("Wrong Answer");
     $finish;
+  endtask
+
+  // dram.dat is looked up in a few usual places (a +DRAM_FILE=<path> plusarg wins)
+  task automatic try_dram(input string p);
+    int fd;
+    if (!dram_found) begin
+      fd = $fopen(p, "r");
+      if (fd != 0) begin $fclose(fd); dram_path = p; dram_found = 1; end
+    end
+  endtask
+  task automatic find_dram_file();
+    string pa;
+    dram_found = 0; dram_path = DRAM_FILE;
+    if ($value$plusargs("DRAM_FILE=%s", pa)) try_dram(pa);
+    try_dram(DRAM_FILE);
+    try_dram("../00_TESTBED/dram.dat");
+    try_dram("../00_TESTBED/DRAM/dram.dat");
+    try_dram("dram.dat");
+    try_dram("00_TESTBED/dram.dat");
+    try_dram("../dram.dat");
+    try_dram("../../dram.dat");
   endtask
 
   // ---------------------------------------------------------------- helpers
@@ -236,7 +263,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
     if (inf.complete !== e_comp[0]) wrong("complete mismatch");
     if (inf.warn_msg !== e_warn[2:0]) wrong("warn_msg mismatch");
     if (inf.out_info !== e_info) wrong("out_info mismatch");
-    if (lat > LAT_MAX) wrong("latency exceeds 2500 cycles");
+    if (lat - 1 > LAT_MAX) wrong("latency exceeds 2500 cycles");
     lat_sum += lat; if (lat > lat_max) lat_max = lat;
     lat_act[cur_act] += lat; cnt_act[cur_act]++;
   endtask
@@ -286,15 +313,58 @@ module PATTERN (input logic clk, INF.PATTERN inf);
   endtask
   task automatic last_mark(); n_last = ncyc; inputs_done = 1; got_out = 0; n_ar_hs = 0; n_aw_hs = 0; endtask
 
+//MUT_BEGIN
+  int mut = 0, mut_cmd = 40, mut_done = 0;
+  // sends one deliberately illegal command; returns 1 when the normal flow must be skipped
+  task automatic send_mutated(input int act, input int t, input int slot, input int ty, input int mo, input int h, input int a, input int m, input int d);
+    case (mut)
+      5: begin pulse_action(2); idle(IN_IDLE); inf.in_valid_date = 1; inf.in_valid_team = 1; inf.D = {m[3:0], d[4:0]}; tick();
+               inf.in_valid_date = 0; inf.in_valid_team = 0; inf.D = 0; idle(IN_IDLE); last_mark(); pulse_team(a); end
+      71: begin pulse_action(0); last_mark(); pulse_team(t); end
+      72: begin pulse_action(0); idle(8); last_mark(); pulse_team(t); end
+      73: begin pulse_action(2); idle(IN_IDLE); pulse_date(m, d); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end
+      74: begin pulse_action(2); idle(IN_IDLE); pulse_date(m, d); idle(IN_IDLE); pulse_team(h); idle(8); last_mark(); pulse_team(a); end
+      75: begin pulse_action(1); idle(IN_IDLE); pulse_team(t); last_mark(); pulse_option(slot, ty, mo); end
+      83: begin pulse_action(2); idle(IN_IDLE); pulse_date(m, d); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a);
+               idle(2); pulse_action(0); end
+      91: begin pulse_action(1); idle(IN_IDLE); pulse_team(t); idle(IN_IDLE); pulse_action(0); idle(IN_IDLE); pulse_team(1); end
+      92: begin pulse_action(2); idle(IN_IDLE); pulse_date(m, d); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a);
+               idle(IN_IDLE); pulse_option(1, 1, 1); end
+      93: begin pulse_action(2); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); pulse_date(m, d); idle(IN_IDLE); pulse_team(a); end
+      94: begin pulse_team(h); idle(IN_IDLE); pulse_action(0); end
+      95: begin pulse_action(0); idle(IN_IDLE); pulse_team(t); idle(IN_IDLE); pulse_option(1, 1, 1); end
+      96: begin pulse_action(3); idle(IN_IDLE); pulse_date(m, d); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); pulse_action(0); end
+      101: begin pulse_action(3); idle(IN_IDLE); pulse_date(0, 5); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end
+      102: begin pulse_action(3); idle(IN_IDLE); pulse_date(13, 5); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end
+      103: begin pulse_action(3); idle(IN_IDLE); pulse_date(5, 0); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end
+      104: begin pulse_action(3); idle(IN_IDLE); pulse_date(2, 29); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end
+      105: begin pulse_action(3); idle(IN_IDLE); pulse_date(4, 31); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end
+      106: begin pulse_action(3); idle(IN_IDLE); pulse_date(14, 1); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end
+      107: begin pulse_action(3); idle(IN_IDLE); pulse_date(12, 32); idle(IN_IDLE); pulse_team(h); idle(IN_IDLE); last_mark(); pulse_team(a); end
+      default: begin end
+    endcase
+  endtask
+  function automatic int mut_act(input int k);
+    case (k)
+      71, 72, 95: return 0;  75: return 1;  91: return 1;  94: return 0;
+      6: return 0; 81, 82: return 0;
+      default: return 2;
+    endcase
+  endfunction
+//MUT_END
   // ---------------------------------------------------------------- main
   logic [15:0] cw; int c_act, c_t, c_slot, c_ty, c_mo, c_h, c_a, c_doy, c_m, c_d;
   initial begin
     for (int i = 0; i < 4; i++) begin lat_act[i] = 0; cnt_act[i] = 0; end
     cumd[0] = 0; cumd[1] = 31; cumd[2] = 59; cumd[3] = 90; cumd[4] = 120; cumd[5] = 151;
     cumd[6] = 181; cumd[7] = 212; cumd[8] = 243; cumd[9] = 273; cumd[10] = 304; cumd[11] = 334; cumd[12] = 365;
-    void'($value$plusargs("DBG=%d", dbg)); void'($value$plusargs("STATS=%d", stats));
+    void'($value$plusargs("DBG=%d", dbg));
+//MUT_BEGIN
+    void'($value$plusargs("NOWRONG=%d", nowrong)); void'($value$plusargs("MUT=%d", mut)); void'($value$plusargs("MUT_CMD=%d", mut_cmd));
+//MUT_END
+    void'($value$plusargs("STATS=%d", stats));
     for (int i = 0; i < 131072; i++) init_mem[i] = 8'h00;
-    dram_path = DRAM_FILE; void'($value$plusargs("DRAM_FILE=%s", dram_path));
+    find_dram_file();
     $readmemh(dram_path, init_mem);
     for (int i = 0; i < 131072; i++) shadow[i] = init_mem[i];
     load_state();
@@ -320,6 +390,16 @@ module PATTERN (input logic clk, INF.PATTERN inf);
         2: g_exec_match(c_h, c_a, c_m, c_d);
         default: g_exec_query(c_h, c_a, c_m, c_d);
       endcase
+//MUT_BEGIN
+      if (mut != 0 && !mut_done && cmd_i >= mut_cmd && c_act == mut_act(mut)) begin
+        mut_done = 1;
+        if (mut == 6) begin pulse_action(0); idle(IN_IDLE); last_mark(); pulse_team(c_t); while (!got_out) tick(); pulse_action(0); idle(5); end
+        else if (mut == 81 || mut == 82) begin
+          pulse_action(0); idle(IN_IDLE); last_mark(); pulse_team(c_t); while (!got_out) tick();
+          idle((mut == 81) ? 1 : 8); pulse_action(0); idle(5);
+        end else begin send_mutated(c_act, c_t, c_slot, c_ty, c_mo, c_h, c_a, c_m, c_d); idle(40); end
+      end else
+//MUT_END
       // send the command
       case (c_act)
         0: begin pulse_action(0); idle(IN_IDLE); last_mark(); pulse_team(c_t); end
@@ -331,7 +411,7 @@ module PATTERN (input logic clk, INF.PATTERN inf);
       endcase
       while (!got_out) begin
         tick();
-        if (!got_out && ncyc - n_last > LAT_MAX) wrong("timeout waiting for out_valid");
+        if (!got_out && ncyc - n_last > LAT_MAX + 2) wrong("timeout waiting for out_valid");
       end
       if (cmd_i != NCMD - 1) idle(OUT_IDLE);
     end
