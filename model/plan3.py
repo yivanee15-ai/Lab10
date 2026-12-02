@@ -542,6 +542,61 @@ class Planner:
             s.exec_cmd(b[1], b[2]); n += 1
         return n
 
+    # ---- top-up phase: after the planned sequence, close whatever bins are still open
+    def pick_plr(s):
+        c = s.cov; st = s.st
+        miss = {t: [p for p in range(16) if c.plr[t * 16 + p] < 1] for t in range(4)}
+        order = sorted((t for t in range(4) if miss[t]), key=lambda t: -len(miss[t]))
+        for t in order:                                   # a build that already adds a new starter
+            ids = st.build(t)
+            if ids is not None and any(c.plr[t * 16 + p] < 1 for p in ids): return BUILD, dict(t=t)
+        t = order[0]
+        ids = st.build(t)
+        if ids is None:                                   # roster impossible: raise a starter (type D, Normal) so that pools refill
+            for mo in (0, 1, 2):
+                for ty in (3, 2):
+                    for slot in range(7):
+                        if st.train(t, slot, ty, mo)[1]: return TRAIN, dict(t=t, slot=slot, ty=ty, mo=mo)
+        # make team t lose a match: all starters of t drop by 2048 and benched players move up in the next build
+        cands = []
+        for h in range(4):
+            for a in range(4):
+                if h == a or t not in (h, a): continue
+                sts = st.pair_stats(h, a)
+                for di in range(365):
+                    s0 = ((di + 1) & 0xFF) ^ h ^ (a << 2)
+                    res, _, _ = st.match_core(sts, 1 if s0 == 0 else s0)
+                    if (h == t and res == 1) or (a == t and res == 0): cands.append((h, a, di))
+        if cands:
+            h, a, di = cands[s.rnd(len(cands))]; mo, dd = DATES[di]
+            return MATCH, dict(h=h, a=a, m=mo, d=dd)
+        return MATCH, s.pick_match()
+
+    def run_topup(s, maxn=900):
+        n = 0; s.kill_w = 0; s.cm = 0
+        while n < maxn:
+            d = s.cov.deficits(); d.pop('act', None); d.pop('trans', None)
+            if not d: break
+            feasible = False
+            if 'mres' in d:
+                need = {i for i, _ in d['mres']}
+                for h in range(4):
+                    for a in range(4):
+                        if h == a or feasible: continue
+                        sts = s.st.pair_stats(h, a)
+                        for di in range(365):
+                            s0 = ((di + 1) & 0xFF) ^ h ^ (a << 2)
+                            r, _, _ = s.st.match_core(sts, 1 if s0 == 0 else s0)
+                            if Cov.mres_idx(h, a, r) in need: feasible = True; break
+            if 'mres' in d and feasible: act, k = MATCH, s.pick_match()
+            elif 'plr' in d: act, k = s.pick_plr()
+            elif 'mres' in d: act, k = TRAIN, s.pick_train()          # no needed result reachable: move the league state
+            elif 'dq' in d: act, k = QUERY, s.pick_query()
+            elif d.keys() <= {'warn'} and any(i == 3 for i, _ in d['warn']) is False and False: act, k = BUILD, s.pick_build()
+            else: act, k = TRAIN, s.pick_train()
+            s.exec_cmd(act, k); n += 1
+        return n
+
     # ---- execute
     def step(s, act):
         k = (s.pick_build, s.pick_train, s.pick_match, s.pick_query)[act]()
@@ -610,7 +665,7 @@ def initial_state(seed, lo=8192, hi=60000, inject=8, engineer=False, lattice=Fal
         # team 1 : only two players can be seeker; the better one (S=4097) is also the top-Defense player, the other has S exactly 4096.
         # Golden picks (K*, S2 with S=4096); a ">4096" pool test leaves only the conflicting option.
         ps = rng.sample(range(16), 2)
-        for p in range(16):
+        for p in (range(16) if engineer != 2 else ()):
             if p == ps[0]: P[(1, p)][2] = 4097; P[(1, p)][1] = 62000
             elif p == ps[1]: P[(1, p)][2] = 4096; P[(1, p)][1] = low()
             else: P[(1, p)][2] = lows(); P[(1, p)][1] = min(P[(1, p)][1], 50000)
@@ -656,7 +711,7 @@ def initial_state(seed, lo=8192, hi=60000, inject=8, engineer=False, lattice=Fal
                 d[Q.pair_addr(h, a)] = Q.pack_pair(rng.randrange(3), m, dd, rng.randrange(31) * 10, rng.randrange(31) * 10)
     st = St(); st.load(d); return d, st
 
-def run_plan(seed, wd=3, wpot=3, lo=8192, hi=60000, inject=8, kill_w=400, use_mut=True, prefix=60, lattice=False, engineer=False, cm=0, ct=0, cb=0):
+def run_plan(seed, wd=3, wpot=3, lo=8192, hi=60000, inject=8, kill_w=400, use_mut=True, prefix=60, lattice=False, engineer=False, cm=0, ct=0, cb=0, topup=False):
     d, st = initial_state(seed, lo, hi, inject, engineer, lattice)
     if st is None: return None
     P = Planner(st, seed, wd, wpot, kill_w, use_mut, None, cm, ct, cb)
@@ -665,6 +720,7 @@ def run_plan(seed, wd=3, wpot=3, lo=8192, hi=60000, inject=8, kill_w=400, use_mu
     P.cov.prev = -1                    # the prefix is not part of the transition tour
     for a in action_sequence(): P.step(a)
     P.npre = npre
+    P.ntop = P.run_topup() if topup else 0
     return d, P
 
 if __name__ == '__main__':
