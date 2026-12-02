@@ -607,16 +607,13 @@ def initial_state(seed, lo=8192, hi=60000, inject=8, engineer=False, lattice=Fal
         for p in range(16):
             if p in ids: P[(0, p)][1] = dv[ids.index(p)]; P[(0, p)][2] = lows()
             else: P[(0, p)][1] = low()
-        # team 1 : only one player can be seeker, with Speed exactly 4096
-        sp = rng.randrange(16)
+        # team 1 : only two players can be seeker; the better one (S=4097) is also the top-Defense player, the other has S exactly 4096.
+        # Golden picks (K*, S2 with S=4096); a ">4096" pool test leaves only the conflicting option.
+        ps = rng.sample(range(16), 2)
         for p in range(16):
-            if p == sp: P[(1, p)][2] = 4096; P[(1, p)][1] = low()
-            else: P[(1, p)][2] = lows()
-        # team 2 : exactly three chasers, one has Attack exactly 4096
-        ids = rng.sample(range(16), 3); av = [4096, rng.randrange(4500, 6000), rng.randrange(20000, 40000)]; rng.shuffle(av)
-        for p in range(16):
-            if p in ids: P[(2, p)][0] = av[ids.index(p)]; P[(2, p)][1] = low(); P[(2, p)][2] = lows()
-            else: P[(2, p)][0] = low()
+            if p == ps[0]: P[(1, p)][2] = 4097; P[(1, p)][1] = 62000
+            elif p == ps[1]: P[(1, p)][2] = 4096; P[(1, p)][1] = low()
+            else: P[(1, p)][2] = lows(); P[(1, p)][1] = min(P[(1, p)][1], 50000)
     if tie_ks:
         for p in range(16):
             P[(3, p)][1] = min(P[(3, p)][1], 48000 + rng.randrange(0, 1000)); P[(3, p)][2] = min(P[(3, p)][2], 48000 + (rng.randrange(0, 1000) // 1024) * 1024)
